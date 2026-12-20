@@ -11,6 +11,7 @@ RegBot answers questions about RBI and Basel III banking regulations and shows t
 - **Section-wise chunks.** Documents are split at their own chapters and clauses, not every few hundred words.
 - **Honest refusals.** Replies "I couldn't find this in the loaded regulations" when the sources don't support an answer.
 - **Filters.** Limit a question to RBI or Basel documents, or to a range of years.
+- **Private history and a daily limit.** Each browser sees only its own questions, and `DAILY_QUESTION_LIMIT` caps how many the app answers per day.
 - **Choice of LLM.** Works with Claude or Gemini, whichever API key you provide.
 
 ## Tech stack
@@ -138,7 +139,7 @@ docker compose exec backend python eval/run_eval.py
 docker compose exec backend pytest
 ```
 
-The 63 tests cover PDF parsing, chunking, ingestion, search filters and `/ask` with a mocked LLM. They use a separate `regbot_test` database and need no API key.
+The 66 tests cover PDF parsing, chunking, ingestion, search filters, history, the daily limit and `/ask` with a mocked LLM. They use a separate `regbot_test` database and need no API key.
 
 ## API
 
@@ -146,7 +147,7 @@ The 63 tests cover PDF parsing, chunking, ingestion, search filters and `/ask` w
 |---|---|
 | `POST /ask` | Answer a question, with optional filters |
 | `GET /documents` | List the loaded documents |
-| `GET /history` | List recent questions and answers |
+| `GET /history` | List this browser's recent questions and answers |
 | `GET /health` | Check the API and database |
 
 ```bash
@@ -179,6 +180,6 @@ data/
 ## Limitations
 
 - **No follow-up questions.** Each question is answered on its own, without earlier ones as context.
-- **No user accounts.** Everyone using the same instance shares one question history.
+- **No user accounts.** History belongs to one browser, through an anonymous cookie. Clearing cookies hides it.
 - **No scanned PDFs.** Documents must contain selectable text.
 - **Regulations change.** Answers are only as current as the PDFs you load. RegBot is a study project, not legal or compliance advice.

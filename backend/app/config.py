@@ -2,13 +2,14 @@ from typing import Literal
 
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings
-from sqlalchemy import URL
+from sqlalchemy import URL, make_url
 
 
 class Settings(BaseSettings):
-    postgres_user: str
-    postgres_password: str
-    postgres_db: str
+    database_url: SecretStr | None = None
+    postgres_user: str = "regbot"
+    postgres_password: str = ""
+    postgres_db: str = "regbot"
     postgres_host: str = "localhost"
     postgres_port: int = 5433
 
@@ -19,14 +20,20 @@ class Settings(BaseSettings):
     google_model: str = "gemini-3.5-flash-lite"
 
     min_score: float = 0.3
+    daily_question_limit: int = 100
 
-    @field_validator("llm_provider", "anthropic_api_key", "google_api_key", mode="before")
+    @field_validator(
+        "database_url", "llm_provider", "anthropic_api_key", "google_api_key", mode="before"
+    )
     @classmethod
     def blank_means_unset(cls, value: str | None) -> str | None:
         return value.strip() or None if isinstance(value, str) else value
 
     @property
-    def database_url(self) -> URL:
+    def sqlalchemy_url(self) -> URL:
+        if self.database_url:
+            url = make_url(self.database_url.get_secret_value())
+            return url.set(drivername="postgresql+psycopg")
         return URL.create(
             "postgresql+psycopg",
             username=self.postgres_user,

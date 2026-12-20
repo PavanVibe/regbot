@@ -1,3 +1,4 @@
+torch @ https://download.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl ; python_version == "3.12"
 fastapi==0.168.3
 uvicorn==0.58.0
 sqlalchemy==2.1.10

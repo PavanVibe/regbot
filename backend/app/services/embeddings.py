@@ -1,14 +1,17 @@
 from functools import lru_cache
+from pathlib import Path
 
 from sentence_transformers import SentenceTransformer
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+BUNDLED_MODEL = Path(__file__).resolve().parents[2] / "model"
 MAX_SEQUENCE_LENGTH = 512
 
 
 @lru_cache
 def get_model() -> SentenceTransformer:
-    model = SentenceTransformer(MODEL_NAME, device="cpu")
+    source = str(BUNDLED_MODEL) if BUNDLED_MODEL.exists() else MODEL_NAME
+    model = SentenceTransformer(source, device="cpu")
     model.max_seq_length = MAX_SEQUENCE_LENGTH
     return model
 

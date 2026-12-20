@@ -1,0 +1,13 @@
+.env
+.env.*
+.ruff_cache
+.pytest_cache
+__pycache__
+node_modules
+dist
+data
+docs
+backend/tests
+backend/eval
+backend/model
+backend/pyproject.toml

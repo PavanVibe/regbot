@@ -1,9 +1,13 @@
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
+from app.config import settings
+from app.main import app
 from app.models import ChatMessage
 from app.services.llm import LLMError, LLMUnavailableError
 from app.services.rag import NOT_FOUND_ANSWER
+from app.vercel import app as vercel_app
 
 QUESTION = "What is the minimum capital ratio?"
 
@@ -132,3 +136,33 @@ def test_documents_lists_metadata(client, documents):
         ("Capital Directions", 1),
     ]
     assert "file_hash" not in body[0]
+
+
+def test_history_is_private_to_each_browser(client, documents, llm):
+    client.get("/history")
+    client.post("/ask", json={"question": QUESTION})
+    other_browser = TestClient(app)
+
+    assert len(client.get("/history").json()) == 1
+    assert other_browser.get("/history").json() == []
+
+
+def test_daily_limit_blocks_every_browser(client, session, documents, llm, monkeypatch):
+    monkeypatch.setattr(settings, "daily_question_limit", 2)
+    client.post("/ask", json={"question": "x"})
+    allowed = [client.post("/ask", json={"question": QUESTION}).status_code for _ in range(2)]
+
+    blocked = TestClient(app).post("/ask", json={"question": QUESTION})
+
+    assert allowed == [200, 200]
+    assert blocked.status_code == 429
+    assert "limit for today" in blocked.json()["detail"]
+    assert len(llm.prompts) == 2
+    assert count_messages(session) == 2
+
+
+def test_vercel_app_serves_the_same_api_under_a_prefix(client, documents):
+    hosted = TestClient(vercel_app)
+
+    assert hosted.get("/api/documents").json() == client.get("/documents").json()
+    assert hosted.get("/documents").status_code == 404

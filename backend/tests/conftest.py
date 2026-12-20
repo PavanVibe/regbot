@@ -10,7 +10,7 @@ from sqlalchemy import create_engine, delete, text
 from app.config import settings
 from app.database import SessionLocal, engine, init_db
 from app.main import app
-from app.models import EMBEDDING_DIMENSIONS, ChatMessage, Chunk, Document
+from app.models import EMBEDDING_DIMENSIONS, ChatMessage, Chunk, DailyUsage, Document
 
 
 def make_embedding(*values: float) -> list[float]:
@@ -20,7 +20,7 @@ def make_embedding(*values: float) -> list[float]:
 @pytest.fixture(scope="session")
 def database():
     assert engine.url.database == TEST_DATABASE
-    admin_url = settings.database_url.set(database="postgres")
+    admin_url = settings.sqlalchemy_url.set(database="postgres")
     admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
     with admin.connect() as connection:
         connection.execute(text(f"DROP DATABASE IF EXISTS {TEST_DATABASE} WITH (FORCE)"))
@@ -40,6 +40,7 @@ def session(database):
         session.rollback()
         session.execute(delete(Document))
         session.execute(delete(ChatMessage))
+        session.execute(delete(DailyUsage))
         session.commit()
 
 

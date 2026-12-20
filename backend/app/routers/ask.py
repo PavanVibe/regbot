@@ -1,9 +1,11 @@
 import logging
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.dependencies import count_question, get_visitor_id
 from app.models import ChatMessage
 from app.schemas import AskRequest, AskResponse
 from app.services.llm import LLMError, LLMUnavailableError
@@ -15,7 +17,12 @@ router = APIRouter(tags=["chat"])
 
 
 @router.post("/ask", response_model=AskResponse)
-def ask(request: AskRequest, db: Session = Depends(get_db)) -> AskResponse:
+def ask(
+    request: AskRequest,
+    visitor_id: UUID = Depends(get_visitor_id),
+    db: Session = Depends(get_db),
+) -> AskResponse:
+    count_question(db)
     filters = request.filters.model_dump(exclude_none=True) if request.filters else {}
     try:
         result = answer_question(db, request.question, SearchFilters(**filters))
@@ -31,7 +38,10 @@ def ask(request: AskRequest, db: Session = Depends(get_db)) -> AskResponse:
     )
     db.add(
         ChatMessage(
-            question=request.question, filters=filters or None, **response.model_dump(mode="json")
+            visitor_id=visitor_id,
+            question=request.question,
+            filters=filters or None,
+            **response.model_dump(mode="json"),
         )
     )
     db.commit()
