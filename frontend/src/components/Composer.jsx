@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Filters from './Filters.jsx'
+import Icon from './Icon.jsx'
 
 export default function Composer({ documents, filters, onFiltersChange, onSend, disabled }) {
   const [question, setQuestion] = useState('')
@@ -18,8 +19,7 @@ export default function Composer({ documents, filters, onFiltersChange, onSend, 
 
   return (
     <form className="composer" onSubmit={submit}>
-      <Filters documents={documents} value={filters} onChange={onFiltersChange} />
-      <div className="composer-row">
+      <div className="composer-box">
         <textarea
           aria-label="Your question"
           placeholder="Ask about a rule, limit or deadline"
@@ -29,9 +29,12 @@ export default function Composer({ documents, filters, onFiltersChange, onSend, 
           onChange={(event) => setQuestion(event.target.value)}
           onKeyDown={submitOnEnter}
         />
-        <button type="submit" disabled={!canSend}>
-          Ask
-        </button>
+        <div className="composer-row">
+          <Filters documents={documents} value={filters} onChange={onFiltersChange} />
+          <button type="submit" className="send" aria-label="Ask" disabled={!canSend}>
+            <Icon name="send" />
+          </button>
+        </div>
       </div>
     </form>
   )

@@ -6,12 +6,6 @@ import CitationList from './CitationList.jsx'
 
 const MARKDOWN_COMPONENTS = { a: CitationLink }
 
-const CONFIDENCE_LABELS = {
-  high: 'High confidence',
-  medium: 'Medium confidence',
-  low: 'Low confidence',
-}
-
 function linkCitations(answer) {
   return answer.replace(/\[(\d+)\]/g, '[$1](#source-$1)')
 }
@@ -48,10 +42,19 @@ export default function Message({ message, isLatest, onRetry, canRetry }) {
   }
 
   return (
-    <article className="message" ref={articleRef}>
-      <h2 className="question">{message.question}</h2>
-      {filterText && <p className="question-filters">Searched only {filterText}</p>}
-      {message.status === 'pending' && <p className="pending">Searching the regulations…</p>}
+    <article className="message" id={`message-${message.key}`} ref={articleRef}>
+      <div className="question-bubble">
+        <h2 className="question">{message.question}</h2>
+        {filterText && <p className="question-filters">Searched only {filterText}</p>}
+      </div>
+      {message.status === 'pending' && (
+        <div className="pending">
+          <p>Searching the regulations…</p>
+          <span />
+          <span />
+          <span />
+        </div>
+      )}
       {message.status === 'failed' && (
         <div className="failure" role="alert">
           <p>{message.error}</p>
@@ -60,22 +63,26 @@ export default function Message({ message, isLatest, onRetry, canRetry }) {
           </button>
         </div>
       )}
-      {message.answer && (
-        <>
-          <div className={message.citations.length ? 'answer' : 'answer not-found'}>
+      {message.answer && message.citations.length === 0 && (
+        <div className="not-found">
+          <p>{message.answer}.</p>
+          <p>Try different wording, or remove any filters.</p>
+        </div>
+      )}
+      {message.answer && message.citations.length > 0 && (
+        <div className="answer-card">
+          <div className="answer">
             <SourcesContext value={{ openSources, onMarkClick: toggleFromMark }}>
               <Markdown components={MARKDOWN_COMPONENTS}>{linkCitations(message.answer)}</Markdown>
             </SourcesContext>
           </div>
-          {message.citations.length > 0 && (
-            <CitationList
-              citations={message.citations}
-              openSources={openSources}
-              onToggle={toggleSource}
-              confidence={CONFIDENCE_LABELS[message.confidence]}
-            />
-          )}
-        </>
+          <CitationList
+            citations={message.citations}
+            openSources={openSources}
+            onToggle={toggleSource}
+            confidence={message.confidence}
+          />
+        </div>
       )}
     </article>
   )

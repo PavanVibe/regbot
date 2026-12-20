@@ -1,5 +1,12 @@
 import { useId } from 'react'
+import Icon from './Icon.jsx'
 import RegulatorTag from './RegulatorTag.jsx'
+
+const CONFIDENCE_LABELS = {
+  high: 'High confidence',
+  medium: 'Medium confidence',
+  low: 'Low confidence',
+}
 
 function formatPages({ page, page_end: pageEnd }) {
   return page === pageEnd ? `p. ${page}` : `pp. ${page}–${pageEnd}`
@@ -11,8 +18,10 @@ export default function CitationList({ citations, openSources, onToggle, confide
   return (
     <section className="sources" aria-label="Sources">
       <p className="sources-heading">
-        <span>Sources</span>
-        <span>{confidence}</span>
+        <span>{citations.length === 1 ? '1 source' : `${citations.length} sources`}</span>
+        <span className={`confidence confidence-${confidence}`}>
+          {CONFIDENCE_LABELS[confidence]}
+        </span>
       </p>
       <ol>
         {citations.map((citation) => {
@@ -31,9 +40,12 @@ export default function CitationList({ citations, openSources, onToggle, confide
                 onClick={() => onToggle(citation.number)}
               >
                 <span className="source-number">{citation.number}</span>
+                <span className="source-title">
+                  {citation.doc_title} <span className="source-year">{citation.year}</span>
+                </span>
                 <RegulatorTag regulator={citation.regulator} />
-                <span className="source-title">{citation.doc_title}</span>
                 <span className="source-page">{formatPages(citation)}</span>
+                <Icon name="chevron" />
               </button>
               <div id={panelId} className="source-detail" hidden={!isOpen}>
                 {citation.section && <p className="source-section">{citation.section}</p>}
