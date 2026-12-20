@@ -66,7 +66,11 @@ export default function Message({ message, isLatest, onRetry, canRetry }) {
       {message.answer && message.citations.length === 0 && (
         <div className="not-found">
           <p>{message.answer}.</p>
-          <p>Try different wording, or remove any filters.</p>
+          <p>
+            {filterText
+              ? 'Try removing the filters or using different wording.'
+              : 'RegBot only knows the RBI and Basel documents listed under Documents.'}
+          </p>
         </div>
       )}
       {message.answer && message.citations.length > 0 && (
