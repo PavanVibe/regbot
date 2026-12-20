@@ -1,0 +1,347 @@
+{
+  "status": "NEEDS MANUAL REVIEW: these questions were generated from the ingested documents and have not been checked by a person. After checking an item, set its needs_manual_review to false.",
+  "items": [
+    {
+      "id": 1,
+      "question": "How often should a bank review the risk category it has given a customer?",
+      "expected_document": "RBI_2025_Know-Your-Customer-Directions.pdf",
+      "expected_section": "Chapter VI – Customer Due Diligence (CDD) Procedure > E. On-going Due Diligence > Paragraph 41",
+      "expected_pages": [
+        41,
+        42
+      ],
+      "evidence": "at least once in every six months",
+      "needs_manual_review": true
+    },
+    {
+      "id": 2,
+      "question": "If I move my bank account to another branch, does my KYC have to be done again?",
+      "expected_document": "RBI_2025_Know-Your-Customer-Directions.pdf",
+      "expected_section": "Chapter VI – Customer Due Diligence (CDD) Procedure > A. CDD Procedure in case of Individuals > Paragraph 29",
+      "expected_pages": [
+        37
+      ],
+      "evidence": "KYC verification once done by one branch",
+      "needs_manual_review": true
+    },
+    {
+      "id": 3,
+      "question": "Can a bank raise money by re-pledging the gold its borrowers have pledged?",
+      "expected_document": "RBI_2025_Credit-Facilities-Directions.pdf",
+      "expected_section": "Chapter IV - Lending against Gold and Silver Collateral > B. Restrictions and Ceilings > Paragraphs 38–39",
+      "expected_pages": [
+        33,
+        34
+      ],
+      "evidence": "re-pledging gold or silver pledged to it by its borrowers",
+      "needs_manual_review": true
+    },
+    {
+      "id": 4,
+      "question": "What is the PCFC scheme for exporters meant to achieve?",
+      "expected_document": "RBI_2025_Credit-Facilities-Directions.pdf",
+      "expected_section": "Chapter XV - Export Credit > F. Pre-shipment Credit in Foreign Currency (PCFC) > F.1 General Provisions > Paragraphs 294–295",
+      "expected_pages": [
+        120
+      ],
+      "evidence": "providing pre-shipment credit to Indian exporters",
+      "needs_manual_review": true
+    },
+    {
+      "id": 5,
+      "question": "For a bank's overseas outsourcing, which rules win if RBI directions and host country guidelines conflict?",
+      "expected_document": "RBI_2025_Managing-Risks-in-Outsourcing-Directions.pdf",
+      "expected_section": "Chapter III – Outsourcing of Financial Services > G. Specific Outsourcing Arrangements > G.2 Offshore outsourcing > Paragraph 48",
+      "expected_pages": [
+        22
+      ],
+      "evidence": "the host country guidelines shall prevail",
+      "needs_manual_review": true
+    },
+    {
+      "id": 6,
+      "question": "Who remains responsible for customer complaints about services a bank has outsourced?",
+      "expected_document": "RBI_2025_Managing-Risks-in-Outsourcing-Directions.pdf",
+      "expected_section": "Chapter III – Outsourcing of Financial Services > H. Redressal of Grievances related to Outsourced Services > Paragraph 51",
+      "expected_pages": [
+        22,
+        23
+      ],
+      "evidence": "grievances related to outsourced services shall rest with the bank",
+      "needs_manual_review": true
+    },
+    {
+      "id": 7,
+      "question": "What happens to interest already booked as income when an advance becomes an NPA?",
+      "expected_document": "RBI_2025_Income-Recognition-and-Asset-Classification-Directions.pdf",
+      "expected_section": "Chapter V - Income Recognition > B. Reversal of income upon classification as NPA > Paragraphs 128–131",
+      "expected_pages": [
+        44
+      ],
+      "evidence": "shall be reversed if the same is not realised",
+      "needs_manual_review": true
+    },
+    {
+      "id": 8,
+      "question": "What is the countercyclical provisioning buffer?",
+      "expected_document": "RBI_2025_Income-Recognition-and-Asset-Classification-Directions.pdf",
+      "expected_section": "Chapter IV - Provisioning Norms > I. Provisioning Coverage Ratio (PCR) > Paragraphs 122–123",
+      "expected_pages": [
+        43
+      ],
+      "evidence": "countercyclical provisioning buffer",
+      "needs_manual_review": true
+    },
+    {
+      "id": 9,
+      "question": "What risk weight applies to a home loan NPA when specific provisions are between 20 and 50 per cent?",
+      "expected_document": "RBI_2025_Capital-Adequacy-Directions.pdf",
+      "expected_section": "Chapter IV Risk weighted assets (RWAs) > A Capital charge for credit risk > A.12 Non-Performing Assets (NPAs) > Paragraph 68",
+      "expected_pages": [
+        112
+      ],
+      "evidence": "at least 20 per cent but less than 50 per cent of the outstanding amount",
+      "needs_manual_review": true
+    },
+    {
+      "id": 10,
+      "question": "How much capital must a bank hold if it gives implicit support to a securitisation?",
+      "expected_document": "RBI_2025_Capital-Adequacy-Directions.pdf",
+      "expected_section": "Chapter IV Risk weighted assets (RWAs) > A Capital charge for credit risk > A.16 Securitisation exposures > Paragraph 101",
+      "expected_pages": [
+        150
+      ],
+      "evidence": "provides implicit support to a securitisation",
+      "needs_manual_review": true
+    },
+    {
+      "id": 11,
+      "question": "What does modified duration measure in RBI's interest rate risk rules?",
+      "expected_document": "RBI_2025_Asset-Liability-Management-Directions.pdf",
+      "expected_section": "Chapter VII – Interest Rate Risk (IRR) Management > C. Economic Value Perspective – DGA > Paragraphs 259–260",
+      "expected_pages": [
+        96,
+        97
+      ],
+      "evidence": "approximate percentage change in its value for a 100 basis point change",
+      "needs_manual_review": true
+    },
+    {
+      "id": 12,
+      "question": "What must a bank report about the time-specific obligations it settles each day?",
+      "expected_document": "RBI_2025_Asset-Liability-Management-Directions.pdf",
+      "expected_section": "Chapter IV – Intraday Liquidity Management > E. Monitoring tools applicable to all reporting banks (Category A) > Paragraph 93",
+      "expected_pages": [
+        40
+      ],
+      "evidence": "three largest daily total values during the reporting month",
+      "needs_manual_review": true
+    },
+    {
+      "id": 13,
+      "question": "Who has to approve a card issuer's credit card policy?",
+      "expected_document": "RBI_2025_Credit-and-Debit-Cards-Directions.pdf",
+      "expected_section": "Chapter II – Conduct of Credit Card Business > B. Role of the Board > B.1 Policy and Procedures > Paragraph 8",
+      "expected_pages": [
+        6
+      ],
+      "evidence": "approved by its Board or any Committee",
+      "needs_manual_review": true
+    },
+    {
+      "id": 14,
+      "question": "What ways must a card issuer offer customers to report a lost or stolen card?",
+      "expected_document": "RBI_2025_Credit-and-Debit-Cards-Directions.pdf",
+      "expected_section": "Chapter VI – General Guidelines for Credit and Debit Cards > A. General Conditions > Paragraphs 69–70",
+      "expected_pages": [
+        24,
+        25
+      ],
+      "evidence": "detailed procedure to report the loss, theft or unauthorised use",
+      "needs_manual_review": true
+    },
+    {
+      "id": 15,
+      "question": "Which committee oversees the early warning signal framework for loan frauds?",
+      "expected_document": "RBI_2026_Fraud-Risk-Management-Directions.pdf",
+      "expected_section": "Chapter III – Early Detection of Frauds - Framework for Early Warning Signals and Red Flagging of Accounts > A. Governance Structure > Paragraphs 12–16",
+      "expected_pages": [
+        9
+      ],
+      "evidence": "shall oversee the effectiveness of the Board-approved framework for EWS and RFA",
+      "needs_manual_review": true
+    },
+    {
+      "id": 16,
+      "question": "Who investigates a loan account after it has been red-flagged?",
+      "expected_document": "RBI_2026_Fraud-Risk-Management-Directions.pdf",
+      "expected_section": "Chapter IV - General Instructions > A. Credit facility / Loan account classified as Red-flagged Account and Reporting of Fraud > Paragraphs 26–27",
+      "expected_pages": [
+        12
+      ],
+      "evidence": "the bank shall use an external audit, or an internal audit",
+      "needs_manual_review": true
+    },
+    {
+      "id": 17,
+      "question": "Which payment transactions need multi factor authentication?",
+      "expected_document": "RBI_2026_Digital-Payment-Security-Controls-Directions.pdf",
+      "expected_section": "Chapter III - General Controls > D. Authentication Framework > Paragraphs 46–47",
+      "expected_pages": [
+        15,
+        16
+      ],
+      "evidence": "implement multi factor authentication and alerts",
+      "needs_manual_review": true
+    },
+    {
+      "id": 18,
+      "question": "Can payment web pages keep sensitive information in cookies or hidden fields?",
+      "expected_document": "RBI_2026_Digital-Payment-Security-Controls-Directions.pdf",
+      "expected_section": "Chapter III - General Controls > B. Other Generic Security Controls > Paragraphs 21–23",
+      "expected_pages": [
+        10,
+        11
+      ],
+      "evidence": "hidden fields, cookies",
+      "needs_manual_review": true
+    },
+    {
+      "id": 19,
+      "question": "Which hedges count towards reducing the CVA capital charge under Basel III?",
+      "expected_document": "BIS_2011_Basel-III-Global-Regulatory-Framework.pdf",
+      "expected_section": "II. Risk Coverage > A. Counterparty credit risk > Capitalisation of the risk of CVA losses > Paragraph 103",
+      "expected_pages": [
+        42
+      ],
+      "evidence": "The only eligible hedges that can be included",
+      "needs_manual_review": true
+    },
+    {
+      "id": 20,
+      "question": "Can tax effects reduce the deduction for a shortfall of provisions to expected losses?",
+      "expected_document": "BIS_2011_Basel-III-Global-Regulatory-Framework.pdf",
+      "expected_section": "I. Definition of capital > B. Detailed proposal > 5. Regulatory adjustments > Shortfall of the stock of provisions to expected losses > Paragraph 73",
+      "expected_pages": [
+        30
+      ],
+      "evidence": "should not be reduced by any tax effects",
+      "needs_manual_review": true
+    },
+    {
+      "id": 21,
+      "question": "In the Basel LCR scenario, what share of inflows from non-financial corporates is assumed to be lent out again?",
+      "expected_document": "BIS_2013_Basel-III-Liquidity-Coverage-Ratio.pdf",
+      "expected_section": "Part 1: The Liquidity Coverage Ratio > II. Definition of the LCR > B. Total net cash outflows > 2. Cash inflows > (iii) Other inflows by counterparty > Paragraph 154",
+      "expected_pages": [
+        42,
+        43
+      ],
+      "evidence": "50% for all others, including non-financial corporates",
+      "needs_manual_review": true
+    },
+    {
+      "id": 22,
+      "question": "Why does the Basel Committee expect the LCR to be monitored by currency?",
+      "expected_document": "BIS_2013_Basel-III-Liquidity-Coverage-Ratio.pdf",
+      "expected_section": "Part 1: The Liquidity Coverage Ratio > II. Definition of the LCR > A. Stock of HQLA > 2. Operational requirements > Paragraphs 42–43",
+      "expected_pages": [
+        17
+      ],
+      "evidence": "HQLA consistent with the distribution of their liquidity needs by currency",
+      "needs_manual_review": true
+    },
+    {
+      "id": 23,
+      "question": "What RSF factor applies to initial margin posted for derivative contracts under the Basel NSFR?",
+      "expected_document": "BIS_2014_Basel-III-Net-Stable-Funding-Ratio.pdf",
+      "expected_section": "II. Definition and minimum requirements > B. Definition of required stable funding for assets and off-balance sheet exposures > Assets assigned an 85% RSF factor > Paragraph 42",
+      "expected_pages": [
+        14
+      ],
+      "evidence": "Assets assigned an 85% RSF factor comprise",
+      "needs_manual_review": true
+    },
+    {
+      "id": 24,
+      "question": "What are the two objectives behind the Basel liquidity standards?",
+      "expected_document": "BIS_2014_Basel-III-Net-Stable-Funding-Ratio.pdf",
+      "expected_section": "I. Introduction > Paragraph 5",
+      "expected_pages": [
+        5,
+        6
+      ],
+      "evidence": "two separate but complementary objectives",
+      "needs_manual_review": true
+    },
+    {
+      "id": 25,
+      "question": "What risk weight do land acquisition, development and construction exposures get under Basel III?",
+      "expected_document": "BIS_2017_Basel-III-Finalising-Post-Crisis-Reforms.pdf",
+      "expected_section": "A. Individual exposures > 10. Real estate exposure class > 10.3 Land acquisition, development and construction exposures > Paragraph 74",
+      "expected_pages": [
+        28
+      ],
+      "evidence": "ADC exposures will be risk-weighted at 150%",
+      "needs_manual_review": true
+    },
+    {
+      "id": 26,
+      "question": "What is the minimum haircut floor for corporate bonds with more than 10 years left in an SFT?",
+      "expected_document": "BIS_2017_Basel-III-Finalising-Post-Crisis-Reforms.pdf",
+      "expected_section": "D. Credit risk mitigation techniques for exposures risk-weighted under the standardised approach > 3. Collateralised transactions > (iv) Minimum haircut floors for SFTs > Paragraphs 184–186",
+      "expected_pages": [
+        50
+      ],
+      "evidence": "These are the haircut floors for SFTs",
+      "needs_manual_review": true
+    },
+    {
+      "id": 27,
+      "question": "Who owns the quality of risk data inside a bank?",
+      "expected_document": "BIS_2013_Risk-Data-Aggregation-and-Reporting.pdf",
+      "expected_section": "I. Overarching governance and infrastructure > Principle 2 > Paragraph 34",
+      "expected_pages": [
+        14,
+        15
+      ],
+      "evidence": "ownership and quality of risk data",
+      "needs_manual_review": true
+    },
+    {
+      "id": 28,
+      "question": "What can supervisors do when a bank is slow to fix weak risk data aggregation?",
+      "expected_document": "BIS_2013_Risk-Data-Aggregation-and-Reporting.pdf",
+      "expected_section": "IV. Supervisory review, tools and cooperation > Principle 13 > Paragraph 78",
+      "expected_pages": [
+        21,
+        22
+      ],
+      "evidence": "Supervisors should have the ability to use a range of tools",
+      "needs_manual_review": true
+    },
+    {
+      "id": 29,
+      "question": "What should a bank plan for in case a critical third party fails?",
+      "expected_document": "BIS_2021_Principles-for-Operational-Resilience.pdf",
+      "expected_section": "V. Operational resilience principles > Third-party dependency management > Paragraph 32",
+      "expected_pages": [
+        10,
+        11
+      ],
+      "evidence": "exit strategies to maintain their operational resilience",
+      "needs_manual_review": true
+    },
+    {
+      "id": 30,
+      "question": "What should a bank's ICT policy cover according to the operational resilience principles?",
+      "expected_document": "BIS_2021_Principles-for-Operational-Resilience.pdf",
+      "expected_section": "V. Operational resilience principles > Incident management > Paragraphs 37–38",
+      "expected_pages": [
+        12
+      ],
+      "evidence": "documented ICT policy, including cyber security",
+      "needs_manual_review": true
+    }
+  ]
+}

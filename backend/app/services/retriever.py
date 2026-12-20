@@ -33,18 +33,23 @@ def search(
     question: str,
     filters: SearchFilters = SearchFilters(),
     limit: int = TOP_K,
+    keyword_weight: float = KEYWORD_WEIGHT,
 ) -> list[SearchResult]:
     question = remove_thousands_separators(question)
-    query = build_search_query(question, embed_query(question), filters).limit(limit)
+    query = build_search_query(question, embed_query(question), filters, keyword_weight).limit(
+        limit
+    )
     return [SearchResult(*row) for row in session.execute(query)]
 
 
-def build_search_query(question: str, embedding: list[float], filters: SearchFilters) -> Select:
+def build_search_query(
+    question: str, embedding: list[float], filters: SearchFilters, keyword_weight: float
+) -> Select:
     conditions = filter_conditions(filters)
     keyword = keyword_matches(question, conditions)
     keyword_coverage = func.coalesce(keyword.c.coverage, 0)
     similarity = 1 - Chunk.embedding.cosine_distance(embedding)
-    score = (1 - KEYWORD_WEIGHT) * similarity + KEYWORD_WEIGHT * keyword_coverage
+    score = (1 - keyword_weight) * similarity + keyword_weight * keyword_coverage
     return (
         select(Chunk, Document, similarity.label("similarity"), score.label("score"))
         .join(Document, Chunk.document_id == Document.id)
