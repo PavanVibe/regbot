@@ -2,6 +2,8 @@
 
 RegBot answers questions about RBI and Basel III banking regulations and shows the exact clause and page behind every answer. If the loaded documents don't contain the answer, it says so instead of guessing.
 
+**Live demo:** https://regbot-mu.vercel.app (the first question after a quiet spell takes a few seconds longer)
+
 ![RegBot answering a question about fraud reporting, with the source clause open](docs/screenshot.png)
 
 ## Features
@@ -24,6 +26,7 @@ RegBot answers questions about RBI and Basel III banking regulations and shows t
 | Database | PostgreSQL 16 with pgvector |
 | Frontend | React (Vite), plain CSS |
 | Tooling | Docker Compose, pytest |
+| Hosting | Vercel, Neon Postgres |
 
 ## Architecture
 
@@ -155,6 +158,23 @@ curl -X POST http://localhost:8000/ask \
   -H "Content-Type: application/json" \
   -d '{"question": "How often must KYC be updated?", "filters": {"regulator": "RBI", "year_from": 2025}}'
 ```
+
+## Deployment
+
+The live demo runs as one Vercel project: the React app at `/` and FastAPI under `/api`, with a Neon Postgres database. [vercel.json](vercel.json) holds the setup.
+
+1. Run `vercel link`, then `vercel integration add neon`, which sets `DATABASE_URL`.
+2. Add the API key with `vercel env add GOOGLE_API_KEY production --sensitive`.
+3. Add `VERCEL_SUPPORT_LARGE_FUNCTIONS` with the value `1`. PyTorch makes the backend about 1.6 GB, which needs Vercel's large functions beta.
+4. Load the documents by running the ingestion script locally with Neon's address:
+
+   ```bash
+   docker compose exec -e DATABASE_URL="<Neon connection string>" backend python scripts/ingest.py
+   ```
+
+5. Run `vercel deploy --prod`.
+
+The Vercel CLI does not skip every file listed in `.gitignore`. [.vercelignore](.vercelignore) keeps `.env` out of the upload, so don't remove it.
 
 ## Project structure
 
