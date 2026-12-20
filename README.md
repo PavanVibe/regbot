@@ -1,0 +1,184 @@
+# RegBot
+
+RegBot answers questions about RBI and Basel III banking regulations and shows the exact clause and page behind every answer. If the loaded documents don't contain the answer, it says so instead of guessing.
+
+![RegBot answering a question about fraud reporting, with the source clause open](docs/screenshot.png)
+
+## Features
+
+- **Cited answers.** Each statement links to its source. Open a citation to read the clause, with the document title and page number.
+- **Hybrid search.** Combines meaning-based and keyword search, so exact figures and terms such as "72.5%" count towards the ranking.
+- **Section-wise chunks.** Documents are split at their own chapters and clauses, not every few hundred words.
+- **Honest refusals.** Replies "I couldn't find this in the loaded regulations" when the sources don't support an answer.
+- **Filters.** Limit a question to RBI or Basel documents, or to a range of years.
+- **Choice of LLM.** Works with Claude or Gemini, whichever API key you provide.
+
+## Tech stack
+
+| Part | Technology |
+|---|---|
+| Backend | Python 3.11, FastAPI, Pydantic, SQLAlchemy |
+| RAG | LangChain, pypdf, sentence-transformers (`all-MiniLM-L6-v2`, runs locally) |
+| LLM | Claude or Gemini |
+| Database | PostgreSQL 16 with pgvector |
+| Frontend | React (Vite), plain CSS |
+| Tooling | Docker Compose, pytest |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph ingestion["Ingestion (run once per document)"]
+        pdf["Regulation PDFs"] --> parse["Extract text<br/>and bookmarks"]
+        parse --> chunk["Split into<br/>sections"]
+        chunk --> embed["Embed with<br/>MiniLM"]
+    end
+
+    subgraph answering["Answering a question"]
+        ui["React UI"] -->|"POST /ask"| api["FastAPI"]
+        api --> search["Hybrid search<br/>top 5 chunks"]
+        search -->|"relevant"| llm["Claude or Gemini"]
+        search -->|"not relevant"| refuse["Not found reply"]
+        llm --> check["Check citations"]
+    end
+
+    embed --> db[("PostgreSQL<br/>+ pgvector")]
+    db --> search
+    check -->|"answer + sources"| ui
+    refuse --> ui
+```
+
+## Setup
+
+You need Docker Desktop and an API key for [Claude](https://platform.claude.com/) or [Gemini](https://aistudio.google.com/apikey).
+
+**1. Create your settings file**
+
+```bash
+cp .env.example .env
+```
+
+In `.env`, set `POSTGRES_PASSWORD` and either `ANTHROPIC_API_KEY` or `GOOGLE_API_KEY`. If you set both keys, Claude is used unless `LLM_PROVIDER=google`. The file is ignored by Git, so your keys are never committed.
+
+**2. Download the regulations**
+
+Save the PDFs listed in [data/README.md](data/README.md) into `data/raw/`, using the filenames given there. You can start with one or two.
+
+**3. Start the app**
+
+```bash
+docker compose up -d --build
+```
+
+The first build takes a while because it downloads PyTorch and the embedding model.
+
+**4. Load the documents**
+
+```bash
+docker compose exec backend python scripts/ingest.py
+```
+
+Files that are already loaded are skipped, so you can run this again after adding more.
+
+**5. Open RegBot**
+
+- App: http://localhost:3000
+- API docs: http://localhost:8000/docs
+
+## Example questions
+
+These are real answers from the app, using Gemini 3.5 Flash-Lite.
+
+| Question | Answer | Source |
+|---|---|---|
+| Within how many days must a bank report a fraud to RBI? | A bank must furnish the Fraud Monitoring Report (FMR) in individual fraud cases, irrespective of the amount involved, immediately, but not later than 14 days from the date of classification of an incident or account as fraud [1]. | RBI Fraud Risk Management Directions (2026), p. 19 |
+| How often must KYC be updated for high-risk customers? | The bank shall carry out periodic updation of KYC at least once in every two years for high-risk customers, calculated from the date of opening of the account or the last KYC updation [1]. | RBI Know Your Customer Directions (2025), p. 42 |
+| What is the current repo rate? | I couldn't find this in the loaded regulations | None |
+
+## How the RAG pipeline works
+
+1. **Extract.** pypdf reads each PDF's text and bookmarks, keeping the page number of every line.
+2. **Split by section.** PDF bookmarks mark where sections start. Where they are missing, headings such as "Chapter III" are used instead. Clause numbers must follow a sequence, which stops stray numbers being mistaken for clauses.
+3. **Size the chunks.** Each clause becomes one chunk. Very short clauses under the same heading are merged. A clause too long for the embedding model is split at its sub-clauses, and each part repeats the end of the previous one so no context is lost. Separate sections never overlap.
+4. **Embed and store.** Each chunk is embedded together with its document title and section path, then saved in PostgreSQL next to a keyword index.
+5. **Search.** One SQL query applies the filters and scores every chunk:
+
+   ```
+   score = 0.5 × meaning similarity + 0.5 × keyword match
+   ```
+
+   Rare words count for more in the keyword match, so "PCFC" matters more than "bank".
+6. **Answer.** The top five chunks go to the LLM as numbered sources, with instructions to use nothing else and cite every statement.
+7. **Check.** Citations that don't match a source are removed. RegBot refuses if the best search score is below 0.3 (without calling the LLM), if the LLM says the sources don't answer the question, or if the answer has no valid citation.
+
+The confidence label comes from the best search score among the cited sources. It shows how well the source matches the question, not the probability that the answer is correct.
+
+## Evaluation
+
+[`eval_set.json`](backend/eval/eval_set.json) holds 30 questions, two per document, each with the clause that should be found. The evaluation tests search only. It does not grade the wording of the LLM's answers.
+
+> **Provisional results.** The questions were generated from the documents and have not been manually reviewed yet.
+
+| Method | Right document in top 5 | Right clause in top 5 | Right clause first | MRR |
+|---|---|---|---|---|
+| Semantic only | 29/30 (97%) | 25/30 (83%) | 16/30 (53%) | 0.65 |
+| **Hybrid** | 29/30 (97%) | **27/30 (90%)** | **20/30 (67%)** | **0.75** |
+
+MRR (mean reciprocal rank) is 1.0 when the right clause always comes first. Results for each question, including the three misses, are in the [full report](backend/eval/report.md).
+
+To run it again after loading all 15 documents:
+
+```bash
+docker compose exec backend python eval/run_eval.py
+```
+
+## Tests
+
+```bash
+docker compose exec backend pytest
+```
+
+The 63 tests cover PDF parsing, chunking, ingestion, search filters and `/ask` with a mocked LLM. They use a separate `regbot_test` database and need no API key.
+
+## API
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /ask` | Answer a question, with optional filters |
+| `GET /documents` | List the loaded documents |
+| `GET /history` | List recent questions and answers |
+| `GET /health` | Check the API and database |
+
+```bash
+curl -X POST http://localhost:8000/ask \
+  -H "Content-Type: application/json" \
+  -d '{"question": "How often must KYC be updated?", "filters": {"regulator": "RBI", "year_from": 2025}}'
+```
+
+## Project structure
+
+```
+backend/
+  app/
+    routers/      API endpoints
+    services/     PDF parsing, chunking, embeddings, search, LLM, answers
+    models.py     Database tables
+  scripts/        Ingestion script
+  eval/           Evaluation questions, script and report
+  tests/
+frontend/
+  src/
+    pages/        Chat and documents pages
+    components/   Chat, citation and filter components
+    hooks/        Chat state
+data/
+  README.md       Documents to download
+  raw/            Your PDFs (not committed)
+```
+
+## Limitations
+
+- **No follow-up questions.** Each question is answered on its own, without earlier ones as context.
+- **No user accounts.** Everyone using the same instance shares one question history.
+- **No scanned PDFs.** Documents must contain selectable text.
+- **Regulations change.** Answers are only as current as the PDFs you load. RegBot is a study project, not legal or compliance advice.
