@@ -11,6 +11,23 @@ from app.services.embeddings import embed_query
 TOP_K = 5
 KEYWORD_WEIGHT = 0.5
 THOUSANDS_SEPARATOR = re.compile(r"(?<=\d),(?=\d)")
+ACRONYMS = {
+    "CDD": "Customer Due Diligence",
+    "CET1": "Common Equity Tier 1",
+    "CRAR": "Capital to Risk-weighted Assets Ratio",
+    "CRR": "Cash Reserve Ratio",
+    "DLG": "Default Loss Guarantee",
+    "HQLA": "High Quality Liquid Assets",
+    "KYC": "Know Your Customer",
+    "LCR": "Liquidity Coverage Ratio",
+    "LSP": "Lending Service Provider",
+    "NBFC": "Non-Banking Financial Company",
+    "NPA": "Non-Performing Asset",
+    "NSFR": "Net Stable Funding Ratio",
+    "PCFC": "Pre-shipment Credit in Foreign Currency",
+    "SLR": "Statutory Liquidity Ratio",
+}
+ACRONYM = re.compile(rf"\b({'|'.join(ACRONYMS)})s?\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -35,7 +52,7 @@ def search(
     limit: int = TOP_K,
     keyword_weight: float = KEYWORD_WEIGHT,
 ) -> list[SearchResult]:
-    question = remove_thousands_separators(question)
+    question = expand_acronyms(remove_thousands_separators(question))
     query = build_search_query(question, embed_query(question), filters, keyword_weight).limit(
         limit
     )
@@ -104,3 +121,12 @@ def keyword_matches(question: str, conditions: list[ColumnElement[bool]]):
 
 def remove_thousands_separators(text: str) -> str:
     return THOUSANDS_SEPARATOR.sub("", text)
+
+
+def expand_acronyms(text: str) -> str:
+    def expand(match: re.Match) -> str:
+        full_name = ACRONYMS[match.group(1).upper()]
+        is_spelled_out = full_name.casefold() in text.casefold()
+        return match.group(0) if is_spelled_out else f"{match.group(0)} ({full_name})"
+
+    return ACRONYM.sub(expand, text)

@@ -8,8 +8,8 @@ from app.config import settings
 from app.main import app
 from app.models import ChatMessage
 from app.services.llm import LLMError, LLMUnavailableError
-from app.services.rag import GENERAL_PROMPT, GREETING_ANSWER, NOT_FOUND_ANSWER
-from app.services.validator import Turn, ValidatedQuestion
+from app.services.rag import GREETING_ANSWER, NOT_FOUND_ANSWER, Reply
+from app.services.retriever import search
 from app.vercel import app as vercel_app
 
 QUESTION = "What is the minimum capital ratio?"
@@ -24,46 +24,29 @@ def documents(add_document, query_embedding):
 @pytest.fixture
 def llm(monkeypatch):
     class FakeLLM:
-        reply = "The minimum is 9 per cent [1]."
-        general_reply = "NOT_FOUND"
         error = None
 
         def __init__(self):
             self.prompts = []
-            self.general_prompts = []
+            self.set_reply("documents", "The minimum is 9 per cent [1].")
 
-        def __call__(self, system_prompt: str, user_prompt: str) -> str:
+        def set_reply(self, type, answer="", question="", evidence=None, redirect=""):
+            self.reply = Reply(
+                question=question,
+                evidence="The minimum capital ratio is" if evidence is None else evidence,
+                type=type,
+                answer=answer,
+                redirect=redirect,
+            )
+
+        def __call__(self, system_prompt: str, user_prompt: str, schema: type[Reply]) -> Reply:
             if self.error:
                 raise self.error
-            if system_prompt == GENERAL_PROMPT:
-                self.general_prompts.append(user_prompt)
-                return self.general_reply
             self.prompts.append(user_prompt)
             return self.reply
 
     fake = FakeLLM()
-    monkeypatch.setattr("app.services.rag.generate", fake)
-    return fake
-
-
-@pytest.fixture(autouse=True)
-def validator(monkeypatch):
-    class FakeValidator:
-        topic = "banking"
-        rewritten = None
-        redirect = ""
-
-        def __init__(self):
-            self.turns = []
-
-        def __call__(self, question: str, turns: list[Turn]) -> ValidatedQuestion:
-            self.turns.append(turns)
-            return ValidatedQuestion(
-                topic=self.topic, question=self.rewritten or question, redirect=self.redirect
-            )
-
-    fake = FakeValidator()
-    monkeypatch.setattr("app.services.rag.validate_question", fake)
+    monkeypatch.setattr("app.services.rag.generate_structured", fake)
     return fake
 
 
@@ -104,7 +87,7 @@ def test_filters_limit_the_sources_sent_to_the_llm(client, documents, llm):
 
 
 def test_citations_are_renumbered_and_invalid_ones_removed(client, documents, llm):
-    llm.reply = "First [2]. Second [1, 2]. Invented [7]."
+    llm.set_reply("documents", "First [2]. Second [1, 2]. Invented [7].")
 
     body = client.post("/ask", json={"question": QUESTION}).json()
 
@@ -112,9 +95,19 @@ def test_citations_are_renumbered_and_invalid_ones_removed(client, documents, ll
     assert [citation["number"] for citation in body["citations"]] == [1, 2]
 
 
-@pytest.mark.parametrize("reply", ["NOT_FOUND", "", "It is 9 per cent.", "It is 9 per cent [7]."])
-def test_unsupported_replies_become_not_found(client, documents, llm, reply):
-    llm.reply = reply
+@pytest.mark.parametrize(
+    ("answer_type", "answer"),
+    [
+        ("not_found", ""),
+        ("not_found", "It is 9 per cent [1]."),
+        ("documents", ""),
+        ("documents", "It is 9 per cent."),
+        ("documents", "It is 9 per cent [7]."),
+        ("general", ""),
+    ],
+)
+def test_unsupported_replies_become_not_found(client, documents, llm, answer_type, answer):
+    llm.set_reply(answer_type, answer)
 
     body = client.post("/ask", json={"question": QUESTION}).json()
 
@@ -124,11 +117,17 @@ def test_unsupported_replies_become_not_found(client, documents, llm, reply):
     assert body["confidence"] == "none"
 
 
-def test_question_outside_the_documents_gets_a_labelled_general_answer(
-    client, documents, llm, query_embedding
-):
+def test_answer_with_invented_evidence_is_rejected(client, documents, llm):
+    llm.set_reply("documents", "It is 12 per cent [1].", evidence="The ratio is 12 per cent.")
+
+    body = client.post("/ask", json={"question": QUESTION}).json()
+
+    assert body["answer_type"] == "not_found"
+
+
+def test_general_answer_has_no_citations(client, documents, llm, query_embedding):
     query_embedding(0.0, 1.0)
-    llm.general_reply = "RBI is India's central bank [1]."
+    llm.set_reply("general", "RBI is India's central bank [1].")
 
     body = client.post("/ask", json={"question": "Who regulates NBFCs?"}).json()
 
@@ -136,79 +135,100 @@ def test_question_outside_the_documents_gets_a_labelled_general_answer(
     assert body["answer"] == "RBI is India's central bank ."
     assert body["citations"] == []
     assert body["confidence"] == "none"
-    assert llm.prompts == []
-
-
-def test_documents_are_preferred_over_general_knowledge(client, documents, llm):
-    llm.general_reply = "A general answer."
-
-    body = client.post("/ask", json={"question": QUESTION}).json()
-
-    assert body["answer_type"] == "documents"
-    assert llm.general_prompts == []
+    assert "<sources>\nNone\n</sources>" in llm.prompts[0]
 
 
 def test_filtered_question_never_gets_a_general_answer(client, documents, llm):
-    llm.reply = "NOT_FOUND"
-    llm.general_reply = "A general answer."
+    llm.set_reply("general", "A general answer.")
 
     body = client.post("/ask", json={"question": QUESTION, "filters": {"year_to": 2020}}).json()
 
     assert body["answer_type"] == "not_found"
-    assert llm.general_prompts == []
 
 
 @pytest.mark.parametrize(
-    ("redirect", "ending"), [("a recipe website", "try a recipe website."), ("", "standards.")]
+    ("redirect", "ending"), [(" a recipe website. ", "try a recipe website."), ("", "standards.")]
 )
 def test_off_topic_question_is_redirected_without_an_answer(
-    client, documents, llm, validator, redirect, ending
+    client, documents, llm, redirect, ending
 ):
-    validator.topic = "off_topic"
-    validator.redirect = redirect
+    llm.set_reply("off_topic", "Fry the onions first.", redirect=redirect)
 
     body = client.post("/ask", json={"question": "How do I cook biryani?"}).json()
 
     assert body["answer_type"] == "off_topic"
     assert body["answer"].startswith("This is not the right place")
     assert body["answer"].endswith(ending)
-    assert llm.prompts == llm.general_prompts == []
+    assert "onions" not in body["answer"]
 
 
-def test_greeting_explains_what_regbot_does(client, llm, validator):
-    validator.topic = "greeting"
+@pytest.mark.parametrize(("message", "calls"), [("Hello!", 0), ("hello my friend", 1)])
+def test_greeting_explains_what_regbot_does(client, llm, query_embedding, message, calls):
+    llm.set_reply("greeting")
 
-    body = client.post("/ask", json={"question": "hello"}).json()
+    body = client.post("/ask", json={"question": message}).json()
 
     assert (body["answer_type"], body["answer"]) == ("greeting", GREETING_ANSWER)
-    assert llm.prompts == llm.general_prompts == []
+    assert len(llm.prompts) == calls
 
 
-def test_follow_up_is_searched_as_a_full_question(client, documents, llm, validator):
+def test_each_question_takes_one_llm_call(client, documents, llm):
     chat_id = str(uuid4())
+    for question in (QUESTION, "and for BIS?"):
+        client.post("/ask", json={"question": question, "chat_id": chat_id})
+
+    assert len(llm.prompts) == 2
+
+
+def test_follow_up_is_searched_with_the_previous_question(client, documents, llm, monkeypatch):
+    searched = []
+
+    def spy(session, question, filters):
+        searched.append(question)
+        return search(session, question, filters)
+
+    monkeypatch.setattr("app.services.rag.search", spy)
+    chat_id = str(uuid4())
+    full_question = "What is the minimum capital ratio for BIS?"
     client.post("/ask", json={"question": QUESTION, "chat_id": chat_id})
-    validator.rewritten = "What is the minimum capital ratio for BIS?"
+    llm.set_reply("documents", "It is 8 per cent [1].", question=full_question)
 
     body = client.post("/ask", json={"question": "and for BIS?", "chat_id": chat_id}).json()
     client.post("/ask", json={"question": "why?", "chat_id": chat_id})
 
-    assert body["searched_question"] == validator.rewritten
-    assert validator.rewritten in llm.prompts[1]
-    assert validator.turns[0] == []
-    assert [turn.question for turn in validator.turns[1]] == [QUESTION]
-    assert [turn.question for turn in validator.turns[2]] == [QUESTION, validator.rewritten]
+    assert body["searched_question"] == full_question
+    assert searched == [
+        QUESTION,
+        "and for BIS?",
+        f"{QUESTION} and for BIS?",
+        "why?",
+        f"{full_question} why?",
+    ]
+    assert llm.prompts[1].count("The minimum capital ratio is 9 per cent.") == 1
+    assert f"User: {QUESTION}\nRegBot: The minimum is 9 per cent" in llm.prompts[1]
+    assert f"User: {full_question}" in llm.prompts[2]
 
 
-def test_memory_is_limited_to_the_chat_and_its_last_three_turns(client, documents, llm, validator):
+def test_first_question_is_never_shown_as_rewritten(client, documents, llm):
+    llm.set_reply("documents", "It is 9 per cent [1].", question="Something else?")
+
+    body = client.post("/ask", json={"question": QUESTION}).json()
+
+    assert body["searched_question"] is None
+
+
+def test_memory_is_limited_to_the_chat_and_its_last_three_turns(client, documents, llm):
     chat_id = str(uuid4())
     for number in range(5):
         client.post("/ask", json={"question": f"Question {number}", "chat_id": chat_id})
     client.post("/ask", json={"question": "New chat", "chat_id": str(uuid4())})
     TestClient(app).post("/ask", json={"question": "Other browser", "chat_id": chat_id})
 
-    assert [turn.question for turn in validator.turns[4]] == [f"Question {n}" for n in (1, 2, 3)]
-    assert validator.turns[5] == []
-    assert validator.turns[6] == []
+    remembered = [
+        [number for number in range(5) if f"User: Question {number}" in prompt]
+        for prompt in llm.prompts
+    ]
+    assert remembered[4:] == [[1, 2, 3], [], []]
 
 
 @pytest.mark.parametrize(

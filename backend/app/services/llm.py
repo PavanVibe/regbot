@@ -29,10 +29,6 @@ class LLMUnavailableError(LLMError):
     pass
 
 
-def generate(system_prompt: str, user_prompt: str) -> str:
-    return call_model(get_chat_model().invoke, system_prompt, user_prompt).text.strip()
-
-
 def generate_structured(system_prompt: str, user_prompt: str, schema: type[Schema]) -> Schema:
     model = get_chat_model().with_structured_output(schema, method="json_schema")
     return call_model(model.invoke, system_prompt, user_prompt)

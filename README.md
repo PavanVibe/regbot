@@ -12,7 +12,8 @@ RegBot answers questions about RBI and Basel III banking regulations and shows t
 - **Hybrid search.** Combines meaning-based and keyword search, so exact figures and terms such as "72.5%" count towards the ranking.
 - **Section-wise chunks.** Documents are split at their own chapters and clauses, not every few hundred words.
 - **Follow-up questions.** Understands "what about low-risk ones?" from the last three questions in the chat, and shows how it read the question.
-- **Question checks.** Off-topic messages are redirected, for example to a recipe website, before any search runs.
+- **Question checks.** Off-topic messages are not answered. They are redirected, for example to a recipe website.
+- **One LLM call per question.** The same call checks the topic, reads follow-ups and writes the answer. Search and the checks on its reply are plain code.
 - **Labelled general answers.** RBI and banking questions that the documents don't cover are answered from the LLM's own knowledge, marked as unsourced.
 - **Filters.** Limit a question to RBI or Basel documents, or to a range of years.
 - **Private history and a daily limit.** Each browser sees only its own questions, and `DAILY_QUESTION_LIMIT` caps how many the app answers per day.
@@ -43,12 +44,12 @@ flowchart TB
     embed --> db[("PostgreSQL + pgvector")]
 
     subgraph answering["Answering a question"]
-        ui["React UI"] -->|"POST /ask"| validate["Validate and rewrite question"]
-        validate -->|"off topic"| redirect["Redirect"]
-        validate -->|"banking"| search["Hybrid search, top 5 chunks"]
-        search --> llm["Claude or Gemini"]
-        llm -->|"sources answer it"| answer["Answer with citations"]
-        llm -->|"sources do not"| general["Labelled general answer"]
+        ui["React UI"] -->|"POST /ask"| search["Hybrid search, top 5 chunks"]
+        search --> llm["One call to Claude or Gemini"]
+        llm --> check["Check the reply in code"]
+        check -->|"sources answer it"| answer["Answer with citations"]
+        check -->|"sources do not"| general["Labelled general answer"]
+        check -->|"off topic"| redirect["Redirect"]
     end
 
     db --> search
@@ -109,16 +110,16 @@ These are real answers from the app, using Gemini 3.5 Flash-Lite.
 2. **Split by section.** PDF bookmarks mark where sections start. Where they are missing, headings such as "Chapter III" are used instead. Clause numbers must follow a sequence, which stops stray numbers being mistaken for clauses.
 3. **Size the chunks.** Each clause becomes one chunk. Very short clauses under the same heading are merged. A clause too long for the embedding model is split at its sub-clauses, and each part repeats the end of the previous one so no context is lost. Separate sections never overlap.
 4. **Embed and store.** Each chunk is embedded together with its document title and section path, then saved in PostgreSQL next to a keyword index.
-5. **Validate.** The LLM labels each message as banking, greeting or off-topic, and rewrites follow-ups as full questions. The search needs this, because "what about low-risk ones?" matches nothing by itself. Off-topic messages stop here.
-6. **Search.** One SQL query applies the filters and scores every chunk:
+5. **Search.** One SQL query applies the filters and scores every chunk:
 
    ```
    score = 0.5 × meaning similarity + 0.5 × keyword match
    ```
 
-   Rare words count for more in the keyword match, so "PCFC" matters more than "bank".
-7. **Answer.** The top five chunks go to the LLM as numbered sources, with instructions to use nothing else, answer only what was asked and cite every statement. Citations that don't match a source are removed.
-8. **Fall back.** RegBot answers from general knowledge if the best search score is below 0.3, the sources don't answer the question, or the answer has no valid citation. These answers are labelled, have no citations, and don't state changing figures such as the repo rate. If the LLM isn't confident, or filters are on, the reply is "I couldn't find this in the loaded regulations".
+   Rare words count for more in the keyword match, so "PCFC" matters more than "bank". Common acronyms are spelled out first, so "LCR" also matches "Liquidity Coverage Ratio". The top five chunks scoring at least 0.3 become the sources.
+6. **Search follow-ups twice.** "What about low-risk ones?" matches nothing by itself, so a follow-up is searched alone and again joined to the previous question. The first search handles a change of subject, the second a real follow-up, and neither needs the LLM.
+7. **Answer.** One LLM call gets the numbered sources, the last three questions and answers, and the new message. It first copies the words from the sources that answer the question, then returns a type (documents, general, off-topic, greeting or not found) and the answer. Document answers may use only the sources and must cite every statement. General answers must not state changing figures such as the repo rate.
+8. **Check the reply.** Code removes citations that don't match a source. It rejects a document answer with no valid citation, or whose copied words aren't in the sources. It also rejects general answers when filters are on, and replaces off-topic replies with a fixed redirect. Rejected answers become "I couldn't find this in the loaded regulations".
 
 The confidence label comes from the best search score among the cited sources. It shows how well the source matches the question, not the probability that the answer is correct.
 
@@ -126,14 +127,14 @@ The confidence label comes from the best search score among the cited sources. I
 
 [`eval_set.json`](backend/eval/eval_set.json) holds 30 questions, two per document, each with the clause that should be found. The evaluation tests search only. It does not grade the wording of the LLM's answers.
 
-> **Provisional results.** The questions were generated from the documents and have not been manually reviewed yet.
+> **Provisional results.** The questions were generated from the documents and have not been manually reviewed yet. They were also used while tuning the search, so expect somewhat lower results on new questions.
 
 | Method | Right document in top 5 | Right clause in top 5 | Right clause first | MRR |
 |---|---|---|---|---|
-| Semantic only | 29/30 (97%) | 25/30 (83%) | 16/30 (53%) | 0.65 |
-| **Hybrid** | 29/30 (97%) | **27/30 (90%)** | **20/30 (67%)** | **0.75** |
+| Semantic only | 29/30 (97%) | 26/30 (87%) | 16/30 (53%) | 0.65 |
+| **Hybrid** | 29/30 (97%) | **28/30 (93%)** | **21/30 (70%)** | **0.79** |
 
-MRR (mean reciprocal rank) is 1.0 when the right clause always comes first. Results for each question, including the three misses, are in the [full report](backend/eval/report.md).
+MRR (mean reciprocal rank) is 1.0 when the right clause always comes first. Results for each question, including the two misses, are in the [full report](backend/eval/report.md).
 
 To run it again after loading all 15 documents:
 
@@ -147,7 +148,7 @@ docker compose exec backend python eval/run_eval.py
 docker compose exec backend pytest
 ```
 
-The 76 tests cover PDF parsing, chunking, ingestion, search filters, question checks, follow-ups, history, the daily limit and `/ask` with a mocked LLM. They use a separate `regbot_test` database and need no API key.
+The 102 tests cover PDF parsing, chunking, ingestion, search filters, reply checks, follow-ups, history, the daily limit and `/ask` with a mocked LLM. They use a separate `regbot_test` database and need no API key.
 
 ## API
 
@@ -205,7 +206,6 @@ data/
 ## Limitations
 
 - **General answers can be wrong.** They come from the LLM's own knowledge, so check them on rbi.org.in.
-- **Several LLM calls per question.** Checking, answering and falling back take one to three calls, which matters on free API plans.
 - **No user accounts.** History belongs to one browser, through an anonymous cookie. Clearing cookies hides it.
 - **No scanned PDFs.** Documents must contain selectable text.
 - **Regulations change.** Answers are only as current as the PDFs you load. RegBot is a study project, not legal or compliance advice.

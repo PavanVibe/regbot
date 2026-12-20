@@ -1,44 +1,52 @@
 import pytest
 
-from app.services import validator
-from app.services.validator import Turn, ValidatedQuestion, validate_question
+from app.services.validator import check_answer_type, is_greeting, is_quoted
 
 
-@pytest.fixture
-def reply(monkeypatch):
-    prompts = []
-
-    def set_reply(**values):
-        result = ValidatedQuestion(**{"topic": "banking", "question": "", "redirect": "", **values})
-
-        def fake(system_prompt, user_prompt, schema):
-            prompts.append(user_prompt)
-            return result
-
-        monkeypatch.setattr(validator, "generate_structured", fake)
-        return prompts
-
-    return set_reply
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("Hello!", True),
+        ("  thank   you :) ", True),
+        ("What can you do?", True),
+        ("hello, what is CRR?", False),
+        ("What is CRR?", False),
+        ("???", False),
+    ],
+)
+def test_greetings_are_recognised_without_the_llm(message, expected):
+    assert is_greeting(message) is expected
 
 
-def test_conversation_is_sent_with_the_message(reply):
-    prompts = reply(question="How often must KYC be updated for low-risk customers?")
+@pytest.mark.parametrize(
+    ("answer_type", "answer", "is_sourced", "has_filters", "expected"),
+    [
+        ("documents", "Yes [1].", True, True, "documents"),
+        ("documents", "Yes.", False, False, "not_found"),
+        ("general", "Yes.", False, False, "general"),
+        ("general", "Yes.", False, True, "not_found"),
+        ("general", "", False, False, "not_found"),
+        ("off_topic", "", False, True, "off_topic"),
+        ("not_found", "Yes [1].", True, False, "not_found"),
+    ],
+)
+def test_unsupported_answers_are_rejected(answer_type, answer, is_sourced, has_filters, expected):
+    assert check_answer_type(answer_type, answer, is_sourced, has_filters) == expected
 
-    result = validate_question("what about low risk?", [Turn("KYC for high risk?", "x" * 5000)])
 
-    assert result.question == "How often must KYC be updated for low-risk customers?"
-    assert "User: KYC for high risk?" in prompts[0]
-    assert "<message>\nwhat about low risk?\n</message>" in prompts[0]
-    assert len(prompts[0]) < 1000
+@pytest.mark.parametrize(
+    ("evidence", "expected"),
+    [
+        ("Shall maintain a minimum capital ratio of 9 per cent", True),
+        ("shall maintain a minimum\ncapital ratio of 9 per cent.", True),
+        ("shall maintain a minimum capital ratio of 12 per cent", False),
+        ("9 per cent", True),
+        ("per cen", False),
+        ("Banks must hold gold", False),
+        (" ", False),
+    ],
+)
+def test_evidence_must_be_copied_from_a_source(evidence, expected):
+    source = "A bank shall maintain a minimum capital ratio of 9 per cent."
 
-
-def test_empty_rewrite_falls_back_to_the_original_message(reply):
-    reply(question="  ")
-
-    assert validate_question("What is CRR?", []).question == "What is CRR?"
-
-
-def test_redirect_is_cleaned_up(reply):
-    reply(topic="off_topic", question="How do I cook?", redirect=" a recipe website. ")
-
-    assert validate_question("How do I cook?", []).redirect == "a recipe website"
+    assert is_quoted(evidence, ["Unrelated text.", source]) is expected

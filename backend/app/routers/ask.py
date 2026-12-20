@@ -11,9 +11,8 @@ from app.dependencies import count_question, get_visitor_id
 from app.models import ChatMessage
 from app.schemas import AskRequest, AskResponse
 from app.services.llm import LLMError, LLMUnavailableError
-from app.services.rag import answer_question
+from app.services.rag import Turn, answer_question
 from app.services.retriever import SearchFilters
-from app.services.validator import Turn
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["chat"])

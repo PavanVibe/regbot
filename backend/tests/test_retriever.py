@@ -1,6 +1,6 @@
 import pytest
 
-from app.services.retriever import SearchFilters, search
+from app.services.retriever import SearchFilters, expand_acronyms, search
 from tests.conftest import make_embedding
 
 RULE = "Banks shall maintain adequate capital at all times."
@@ -75,3 +75,16 @@ def test_unknown_words_lower_the_score(session, add_document, query_embedding):
     partly_unknown = search(session, "capital biryani recipe")[0]
 
     assert partly_unknown.score < known.score
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("What is the LCR?", "What is the LCR (Liquidity Coverage Ratio)?"),
+        ("when are npas upgraded", "when are npas (Non-Performing Asset) upgraded"),
+        ("Is the Cash Reserve Ratio (CRR) fixed?", "Is the Cash Reserve Ratio (CRR) fixed?"),
+        ("Can I buy a car?", "Can I buy a car?"),
+    ],
+)
+def test_acronyms_are_spelled_out_for_search(text, expected):
+    assert expand_acronyms(text) == expected

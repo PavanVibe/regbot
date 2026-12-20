@@ -6,7 +6,6 @@ from app.services import llm
 from app.services.llm import (
     LLMError,
     LLMUnavailableError,
-    generate,
     generate_structured,
     select_provider,
 )
@@ -62,12 +61,8 @@ def test_provider_errors_are_translated(monkeypatch, status, expected):
 
     monkeypatch.setattr(llm, "get_chat_model", FailingModel)
 
-    for call in (
-        lambda: generate("system", "user"),
-        lambda: generate_structured("system", "user", BaseModel),
-    ):
-        with pytest.raises(LLMError) as caught:
-            call()
+    with pytest.raises(LLMError) as caught:
+        generate_structured("system", "user", BaseModel)
 
-        assert type(caught.value) is expected
-        assert "secret" not in str(caught.value)
+    assert type(caught.value) is expected
+    assert "secret" not in str(caught.value)
