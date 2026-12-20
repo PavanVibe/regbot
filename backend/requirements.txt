@@ -7,3 +7,8 @@ pydantic-settings==2.16.4
 pypdf==7.4.2
 langchain-text-splitters==1.2.0
 sentence-transformers==6.3.0
+langchain-core==1.9.5
+langchain-anthropic==1.9.1
+langchain-google-genai==4.6.0
+httpx==0.29.0
+pytest==9.2.0

@@ -58,9 +58,7 @@ def titles(headings: list[Heading]) -> tuple[str, ...]:
     return tuple(heading.title for heading in headings)
 
 
-def headings_from_bookmarks(
-    lines: list[Line], bookmarks: list[Bookmark]
-) -> dict[int, Heading]:
+def headings_from_bookmarks(lines: list[Line], bookmarks: list[Bookmark]) -> dict[int, Heading]:
     indexes_by_page: dict[int, list[int]] = {}
     for index, line in enumerate(lines):
         indexes_by_page.setdefault(line.page, []).append(index)

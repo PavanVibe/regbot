@@ -1,6 +1,7 @@
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import pairwise
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
@@ -16,7 +17,9 @@ MAX_PATH_TOKENS = 120
 SHORT_LINE_LENGTH = 60
 MIN_LETTERS = 15
 
-UNIT_START = re.compile(r"^(\(([a-z]{1,5}|[A-Z]|\d{1,2})\)|[•●▪o]\s|[-–]\s|Explanation\b|Provided\b|Note\b)")
+UNIT_START = re.compile(
+    r"^(\(([a-z]{1,5}|[A-Z]|\d{1,2})\)|[•●▪o]\s|[-–]\s|Explanation\b|Provided\b|Note\b)"
+)
 SENTENCE_END = re.compile(r"(?<=[.;:])\s+(?=[A-Z(•“‘\"'])")
 
 
@@ -73,9 +76,7 @@ def chunk_sections(
     return chunks
 
 
-def merge_small_sections(
-    sections: list[Section], count_tokens: TokenCounter
-) -> list[SectionGroup]:
+def merge_small_sections(sections: list[Section], count_tokens: TokenCounter) -> list[SectionGroup]:
     groups: list[SectionGroup] = []
     sizes: list[int] = []
     for section in sections:
@@ -120,7 +121,7 @@ def build_units(lines: list[Line]) -> list[Unit]:
 
 def join_lines(lines: list[Line]) -> str:
     text = lines[0].text
-    for previous, line in zip(lines, lines[1:]):
+    for previous, line in pairwise(lines):
         separator = "\n" if len(previous.text) < SHORT_LINE_LENGTH else " "
         text += separator + line.text
     return text
@@ -143,9 +144,7 @@ def section_label(
     return " > ".join(parts) or None
 
 
-def split_units(
-    units: list[Unit], budget: int, count_tokens: TokenCounter
-) -> list[list[Unit]]:
+def split_units(units: list[Unit], budget: int, count_tokens: TokenCounter) -> list[list[Unit]]:
     parts: list[list[Unit]] = []
     current: list[Unit] = []
     for unit in split_long_units(units, budget - MAX_OVERLAP_TOKENS, count_tokens):
@@ -167,9 +166,7 @@ def overlap_from(unit: Unit, count_tokens: TokenCounter) -> list[Unit]:
     return []
 
 
-def split_long_units(
-    units: list[Unit], limit: int, count_tokens: TokenCounter
-) -> list[Unit]:
+def split_long_units(units: list[Unit], limit: int, count_tokens: TokenCounter) -> list[Unit]:
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=limit,
         chunk_overlap=0,
