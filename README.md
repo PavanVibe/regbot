@@ -27,25 +27,25 @@ RegBot answers questions about RBI and Basel III banking regulations and shows t
 ## Architecture
 
 ```mermaid
-flowchart LR
-    subgraph ingestion["Ingestion (run once per document)"]
-        pdf["Regulation PDFs"] --> parse["Extract text<br/>and bookmarks"]
-        parse --> chunk["Split into<br/>sections"]
-        chunk --> embed["Embed with<br/>MiniLM"]
+flowchart TB
+    subgraph ingestion["Ingestion, once per document"]
+        pdf["Regulation PDF"] --> parse["Extract text and bookmarks"]
+        parse --> chunk["Split into sections"]
+        chunk --> embed["Embed with MiniLM"]
     end
+
+    embed --> db[("PostgreSQL + pgvector")]
 
     subgraph answering["Answering a question"]
         ui["React UI"] -->|"POST /ask"| api["FastAPI"]
-        api --> search["Hybrid search<br/>top 5 chunks"]
-        search -->|"relevant"| llm["Claude or Gemini"]
-        search -->|"not relevant"| refuse["Not found reply"]
+        api --> search["Hybrid search, top 5 chunks"]
+        search -->|"good match"| llm["Claude or Gemini"]
+        search -->|"weak match"| refuse["Not found reply"]
         llm --> check["Check citations"]
+        check --> answer["Answer with sources"]
     end
 
-    embed --> db[("PostgreSQL<br/>+ pgvector")]
     db --> search
-    check -->|"answer + sources"| ui
-    refuse --> ui
 ```
 
 ## Setup
