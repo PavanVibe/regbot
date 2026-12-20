@@ -92,14 +92,13 @@ function PlainAnswer({ message, isFiltered }) {
   return (
     <div className="plain-answer">
       {message.answer_type === 'general' && (
-        <p className="general-label">General answer, not from the loaded documents</p>
+        <p className="general-label">
+          General answer, not from the loaded documents. Please check it on the RBI website.
+        </p>
       )}
       <Markdown>
         {message.answer_type === 'not_found' ? `${message.answer}.` : message.answer}
       </Markdown>
-      {message.answer_type === 'general' && (
-        <p className="hint">It has no source to check. Confirm it on rbi.org.in.</p>
-      )}
       {message.answer_type === 'not_found' && (
         <p className="hint">
           {isFiltered
