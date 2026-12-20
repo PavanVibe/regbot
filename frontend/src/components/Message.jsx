@@ -47,6 +47,9 @@ export default function Message({ message, isLatest, onRetry, canRetry }) {
         <h2 className="question">{message.question}</h2>
         {filterText && <p className="question-filters">Searched only {filterText}</p>}
       </div>
+      {message.searched_question && (
+        <p className="searched-question">Understood as: {message.searched_question}</p>
+      )}
       {message.status === 'pending' && (
         <div className="pending">
           <p>Searching the regulations…</p>
@@ -64,14 +67,7 @@ export default function Message({ message, isLatest, onRetry, canRetry }) {
         </div>
       )}
       {message.answer && message.citations.length === 0 && (
-        <div className="not-found">
-          <p>{message.answer}.</p>
-          <p>
-            {filterText
-              ? 'Try removing the filters or using different wording.'
-              : 'RegBot only knows the RBI and Basel documents listed under Documents.'}
-          </p>
-        </div>
+        <PlainAnswer message={message} isFiltered={Boolean(filterText)} />
       )}
       {message.answer && message.citations.length > 0 && (
         <div className="answer-card">
@@ -89,5 +85,28 @@ export default function Message({ message, isLatest, onRetry, canRetry }) {
         </div>
       )}
     </article>
+  )
+}
+
+function PlainAnswer({ message, isFiltered }) {
+  return (
+    <div className="plain-answer">
+      {message.answer_type === 'general' && (
+        <p className="general-label">General answer, not from the loaded documents</p>
+      )}
+      <Markdown>
+        {message.answer_type === 'not_found' ? `${message.answer}.` : message.answer}
+      </Markdown>
+      {message.answer_type === 'general' && (
+        <p className="hint">It has no source to check. Confirm it on rbi.org.in.</p>
+      )}
+      {message.answer_type === 'not_found' && (
+        <p className="hint">
+          {isFiltered
+            ? 'Try removing the filters or using different wording.'
+            : 'Try different wording, or check rbi.org.in.'}
+        </p>
+      )}
+    </div>
   )
 }

@@ -17,15 +17,15 @@ const EXAMPLES = [
   },
 ]
 
-export default function Welcome({ onAsk }) {
+export default function Welcome({ onAsk, children }) {
   return (
     <section className="welcome">
       <h1>What do you need to check?</h1>
       <p>
-        Ask about RBI directions or Basel standards. Every answer shows the exact clause and page it
-        came from.
+        Ask about RBI, banking rules or the Basel standards. Answers from the loaded documents show
+        the exact clause and page.
       </p>
-      <ul>
+      <ul className="examples">
         {EXAMPLES.map(({ topic, question }) => (
           <li key={topic}>
             <button type="button" onClick={() => onAsk(question)}>
@@ -35,6 +35,7 @@ export default function Welcome({ onAsk }) {
           </li>
         ))}
       </ul>
+      {children}
     </section>
   )
 }

@@ -1,15 +1,20 @@
+from collections.abc import Callable
 from functools import lru_cache
+from typing import Any, TypeVar
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
+from pydantic import BaseModel
 
 from app.config import settings
+
+Schema = TypeVar("Schema", bound=BaseModel)
 
 MAX_OUTPUT_TOKENS = 8000
 TIMEOUT_SECONDS = 30
 MAX_RETRIES = 2
 UNAVAILABLE_MESSAGES = {
-    429: "The language model's usage limit has been reached. Please try again later.",
+    429: "RegBot has reached its usage limit for now. Please wait a minute and try again.",
     503: "The language model is busy right now. Please try again in a moment.",
     504: "The language model took too long to respond. Please try again.",
     529: "The language model is busy right now. Please try again in a moment.",
@@ -25,15 +30,22 @@ class LLMUnavailableError(LLMError):
 
 
 def generate(system_prompt: str, user_prompt: str) -> str:
-    model = get_chat_model()
+    return call_model(get_chat_model().invoke, system_prompt, user_prompt).text.strip()
+
+
+def generate_structured(system_prompt: str, user_prompt: str, schema: type[Schema]) -> Schema:
+    model = get_chat_model().with_structured_output(schema, method="json_schema")
+    return call_model(model.invoke, system_prompt, user_prompt)
+
+
+def call_model(invoke: Callable, system_prompt: str, user_prompt: str) -> Any:
     try:
-        response = model.invoke([SystemMessage(system_prompt), HumanMessage(user_prompt)])
+        return invoke([SystemMessage(system_prompt), HumanMessage(user_prompt)])
     except Exception as error:
         status = getattr(error, "status_code", None) or getattr(error, "code", None)
         if status in UNAVAILABLE_MESSAGES:
             raise LLMUnavailableError(UNAVAILABLE_MESSAGES[status]) from error
         raise LLMError("The language model request failed") from error
-    return response.text.strip()
 
 
 @lru_cache

@@ -4,7 +4,6 @@ import { askQuestion, fetchHistory } from '../api.js'
 export default function useChat() {
   const [messages, setMessages] = useState([])
   const [historyState, setHistoryState] = useState('loading')
-  const isPending = messages.some((message) => message.status === 'pending')
 
   useEffect(() => {
     let ignore = false
@@ -20,9 +19,9 @@ export default function useChat() {
     }
   }, [])
 
-  async function ask(question, filters, replaceKey = null) {
+  async function ask(question, filters, chatId, replaceKey = null) {
     const key = crypto.randomUUID()
-    const pending = { key, question, filters, status: 'pending' }
+    const pending = { key, chat_id: chatId, question, filters, status: 'pending' }
     setMessages((current) => [...current.filter((item) => item.key !== replaceKey), pending])
 
     const update = (changes) =>
@@ -30,12 +29,20 @@ export default function useChat() {
         current.map((item) => (item.key === key ? { ...item, ...changes } : item)),
       )
     try {
-      const result = await askQuestion(question, filters)
+      const result = await askQuestion(question, filters, chatId)
       update({ ...result, status: 'done' })
     } catch (error) {
       update({ status: 'failed', error: error.message })
     }
   }
 
-  return { messages, historyState, isPending, ask }
+  return { messages, chats: listChats(messages), historyState, ask }
+}
+
+function listChats(messages) {
+  const titles = new Map()
+  for (const message of messages) {
+    if (!titles.has(message.chat_id)) titles.set(message.chat_id, message.question)
+  }
+  return [...titles].map(([id, title]) => ({ id, title })).reverse()
 }

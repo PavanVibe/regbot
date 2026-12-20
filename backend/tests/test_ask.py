@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -6,7 +8,8 @@ from app.config import settings
 from app.main import app
 from app.models import ChatMessage
 from app.services.llm import LLMError, LLMUnavailableError
-from app.services.rag import NOT_FOUND_ANSWER
+from app.services.rag import GENERAL_PROMPT, GREETING_ANSWER, NOT_FOUND_ANSWER
+from app.services.validator import Turn, ValidatedQuestion
 from app.vercel import app as vercel_app
 
 QUESTION = "What is the minimum capital ratio?"
@@ -22,17 +25,45 @@ def documents(add_document, query_embedding):
 def llm(monkeypatch):
     class FakeLLM:
         reply = "The minimum is 9 per cent [1]."
+        general_reply = "NOT_FOUND"
         error = None
-        prompts = []
+
+        def __init__(self):
+            self.prompts = []
+            self.general_prompts = []
 
         def __call__(self, system_prompt: str, user_prompt: str) -> str:
-            self.prompts = [*self.prompts, user_prompt]
             if self.error:
                 raise self.error
+            if system_prompt == GENERAL_PROMPT:
+                self.general_prompts.append(user_prompt)
+                return self.general_reply
+            self.prompts.append(user_prompt)
             return self.reply
 
     fake = FakeLLM()
     monkeypatch.setattr("app.services.rag.generate", fake)
+    return fake
+
+
+@pytest.fixture(autouse=True)
+def validator(monkeypatch):
+    class FakeValidator:
+        topic = "banking"
+        rewritten = None
+        redirect = ""
+
+        def __init__(self):
+            self.turns = []
+
+        def __call__(self, question: str, turns: list[Turn]) -> ValidatedQuestion:
+            self.turns.append(turns)
+            return ValidatedQuestion(
+                topic=self.topic, question=self.rewritten or question, redirect=self.redirect
+            )
+
+    fake = FakeValidator()
+    monkeypatch.setattr("app.services.rag.validate_question", fake)
     return fake
 
 
@@ -87,18 +118,97 @@ def test_unsupported_replies_become_not_found(client, documents, llm, reply):
 
     body = client.post("/ask", json={"question": QUESTION}).json()
 
-    assert body == {"answer": NOT_FOUND_ANSWER, "citations": [], "confidence": "none"}
+    assert body["answer"] == NOT_FOUND_ANSWER
+    assert body["answer_type"] == "not_found"
+    assert body["citations"] == []
+    assert body["confidence"] == "none"
 
 
-def test_unrelated_question_is_refused_without_calling_the_llm(
+def test_question_outside_the_documents_gets_a_labelled_general_answer(
     client, documents, llm, query_embedding
 ):
     query_embedding(0.0, 1.0)
+    llm.general_reply = "RBI is India's central bank [1]."
 
-    body = client.post("/ask", json={"question": "best biryani recipe"}).json()
+    body = client.post("/ask", json={"question": "Who regulates NBFCs?"}).json()
 
-    assert body["answer"] == NOT_FOUND_ANSWER
+    assert body["answer_type"] == "general"
+    assert body["answer"] == "RBI is India's central bank ."
+    assert body["citations"] == []
+    assert body["confidence"] == "none"
     assert llm.prompts == []
+
+
+def test_documents_are_preferred_over_general_knowledge(client, documents, llm):
+    llm.general_reply = "A general answer."
+
+    body = client.post("/ask", json={"question": QUESTION}).json()
+
+    assert body["answer_type"] == "documents"
+    assert llm.general_prompts == []
+
+
+def test_filtered_question_never_gets_a_general_answer(client, documents, llm):
+    llm.reply = "NOT_FOUND"
+    llm.general_reply = "A general answer."
+
+    body = client.post("/ask", json={"question": QUESTION, "filters": {"year_to": 2020}}).json()
+
+    assert body["answer_type"] == "not_found"
+    assert llm.general_prompts == []
+
+
+@pytest.mark.parametrize(
+    ("redirect", "ending"), [("a recipe website", "try a recipe website."), ("", "standards.")]
+)
+def test_off_topic_question_is_redirected_without_an_answer(
+    client, documents, llm, validator, redirect, ending
+):
+    validator.topic = "off_topic"
+    validator.redirect = redirect
+
+    body = client.post("/ask", json={"question": "How do I cook biryani?"}).json()
+
+    assert body["answer_type"] == "off_topic"
+    assert body["answer"].startswith("This is not the right place")
+    assert body["answer"].endswith(ending)
+    assert llm.prompts == llm.general_prompts == []
+
+
+def test_greeting_explains_what_regbot_does(client, llm, validator):
+    validator.topic = "greeting"
+
+    body = client.post("/ask", json={"question": "hello"}).json()
+
+    assert (body["answer_type"], body["answer"]) == ("greeting", GREETING_ANSWER)
+    assert llm.prompts == llm.general_prompts == []
+
+
+def test_follow_up_is_searched_as_a_full_question(client, documents, llm, validator):
+    chat_id = str(uuid4())
+    client.post("/ask", json={"question": QUESTION, "chat_id": chat_id})
+    validator.rewritten = "What is the minimum capital ratio for BIS?"
+
+    body = client.post("/ask", json={"question": "and for BIS?", "chat_id": chat_id}).json()
+    client.post("/ask", json={"question": "why?", "chat_id": chat_id})
+
+    assert body["searched_question"] == validator.rewritten
+    assert validator.rewritten in llm.prompts[1]
+    assert validator.turns[0] == []
+    assert [turn.question for turn in validator.turns[1]] == [QUESTION]
+    assert [turn.question for turn in validator.turns[2]] == [QUESTION, validator.rewritten]
+
+
+def test_memory_is_limited_to_the_chat_and_its_last_three_turns(client, documents, llm, validator):
+    chat_id = str(uuid4())
+    for number in range(5):
+        client.post("/ask", json={"question": f"Question {number}", "chat_id": chat_id})
+    client.post("/ask", json={"question": "New chat", "chat_id": str(uuid4())})
+    TestClient(app).post("/ask", json={"question": "Other browser", "chat_id": chat_id})
+
+    assert [turn.question for turn in validator.turns[4]] == [f"Question {n}" for n in (1, 2, 3)]
+    assert validator.turns[5] == []
+    assert validator.turns[6] == []
 
 
 @pytest.mark.parametrize(

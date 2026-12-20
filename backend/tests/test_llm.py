@@ -1,9 +1,15 @@
 import pytest
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
 
 from app.config import settings
 from app.services import llm
-from app.services.llm import LLMError, LLMUnavailableError, generate, select_provider
+from app.services.llm import (
+    LLMError,
+    LLMUnavailableError,
+    generate,
+    generate_structured,
+    select_provider,
+)
 
 
 @pytest.fixture
@@ -51,10 +57,17 @@ def test_provider_errors_are_translated(monkeypatch, status, expected):
         def invoke(self, messages):
             raise ProviderError("secret provider detail")
 
+        def with_structured_output(self, schema, method):
+            return self
+
     monkeypatch.setattr(llm, "get_chat_model", FailingModel)
 
-    with pytest.raises(LLMError) as caught:
-        generate("system", "user")
+    for call in (
+        lambda: generate("system", "user"),
+        lambda: generate_structured("system", "user", BaseModel),
+    ):
+        with pytest.raises(LLMError) as caught:
+            call()
 
-    assert type(caught.value) is expected
-    assert "secret" not in str(caught.value)
+        assert type(caught.value) is expected
+        assert "secret" not in str(caught.value)

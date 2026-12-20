@@ -1,17 +1,19 @@
 # RegBot
 
-RegBot answers questions about RBI and Basel III banking regulations and shows the exact clause and page behind every answer. If the loaded documents don't contain the answer, it says so instead of guessing.
+RegBot answers questions about RBI and Basel III banking regulations and shows the exact clause and page behind them. Questions the documents don't cover get a general answer that is clearly labelled, and unrelated questions are sent elsewhere.
 
 **Live demo:** https://regbot-mu.vercel.app (the first question after a quiet spell takes a few seconds longer)
 
-![RegBot answering a question about fraud reporting, with the source clause open](docs/screenshot.png)
+![RegBot answering a KYC question and its follow-up, with sources](docs/screenshot.png)
 
 ## Features
 
 - **Cited answers.** Each statement links to its source. Open a citation to read the clause, with the document title and page number.
 - **Hybrid search.** Combines meaning-based and keyword search, so exact figures and terms such as "72.5%" count towards the ranking.
 - **Section-wise chunks.** Documents are split at their own chapters and clauses, not every few hundred words.
-- **Honest refusals.** Replies "I couldn't find this in the loaded regulations" when the sources don't support an answer.
+- **Follow-up questions.** Understands "what about low-risk ones?" from the last three questions in the chat, and shows how it read the question.
+- **Question checks.** Off-topic messages are redirected, for example to a recipe website, before any search runs.
+- **Labelled general answers.** RBI and banking questions that the documents don't cover are answered from the LLM's own knowledge, marked as unsourced.
 - **Filters.** Limit a question to RBI or Basel documents, or to a range of years.
 - **Private history and a daily limit.** Each browser sees only its own questions, and `DAILY_QUESTION_LIMIT` caps how many the app answers per day.
 - **Choice of LLM.** Works with Claude or Gemini, whichever API key you provide.
@@ -41,12 +43,12 @@ flowchart TB
     embed --> db[("PostgreSQL + pgvector")]
 
     subgraph answering["Answering a question"]
-        ui["React UI"] -->|"POST /ask"| api["FastAPI"]
-        api --> search["Hybrid search, top 5 chunks"]
-        search -->|"good match"| llm["Claude or Gemini"]
-        search -->|"weak match"| refuse["Not found reply"]
-        llm --> check["Check citations"]
-        check --> answer["Answer with sources"]
+        ui["React UI"] -->|"POST /ask"| validate["Validate and rewrite question"]
+        validate -->|"off topic"| redirect["Redirect"]
+        validate -->|"banking"| search["Hybrid search, top 5 chunks"]
+        search --> llm["Claude or Gemini"]
+        llm -->|"sources answer it"| answer["Answer with citations"]
+        llm -->|"sources do not"| general["Labelled general answer"]
     end
 
     db --> search
@@ -95,9 +97,11 @@ These are real answers from the app, using Gemini 3.5 Flash-Lite.
 
 | Question | Answer | Source |
 |---|---|---|
-| Within how many days must a bank report a fraud to RBI? | A bank must furnish the Fraud Monitoring Report (FMR) in individual fraud cases, irrespective of the amount involved, immediately, but not later than 14 days from the date of classification of an incident or account as fraud [1]. | RBI Fraud Risk Management Directions (2026), p. 19 |
-| How often must KYC be updated for high-risk customers? | The bank shall carry out periodic updation of KYC at least once in every two years for high-risk customers, calculated from the date of opening of the account or the last KYC updation [1]. | RBI Know Your Customer Directions (2025), p. 42 |
-| What is the current repo rate? | I couldn't find this in the loaded regulations | None |
+| Within how many days must a bank report a fraud to RBI? | Within 14 days from the date of classification of an incident or account as fraud [1]. | RBI Fraud Risk Management Directions (2026), p. 19 |
+| How often must KYC be updated for high-risk customers? | At least once in every two years [1]. | RBI Know Your Customer Directions (2025), p. 42 |
+| What about low-risk ones? (follow-up) | Once in every 10 years from the date of opening of the account / last KYC updation [1]. | RBI Know Your Customer Directions (2025), p. 42 |
+| Who was the first governor of RBI? | The first Governor of the Reserve Bank of India was Sir Osborne Smith. | None, labelled as a general answer |
+| How do I cook biryani? | This is not the right place for that question. RegBot only covers RBI, banking regulation and the Basel standards. For this, try a recipe website. | None |
 
 ## How the RAG pipeline works
 
@@ -105,15 +109,16 @@ These are real answers from the app, using Gemini 3.5 Flash-Lite.
 2. **Split by section.** PDF bookmarks mark where sections start. Where they are missing, headings such as "Chapter III" are used instead. Clause numbers must follow a sequence, which stops stray numbers being mistaken for clauses.
 3. **Size the chunks.** Each clause becomes one chunk. Very short clauses under the same heading are merged. A clause too long for the embedding model is split at its sub-clauses, and each part repeats the end of the previous one so no context is lost. Separate sections never overlap.
 4. **Embed and store.** Each chunk is embedded together with its document title and section path, then saved in PostgreSQL next to a keyword index.
-5. **Search.** One SQL query applies the filters and scores every chunk:
+5. **Validate.** The LLM labels each message as banking, greeting or off-topic, and rewrites follow-ups as full questions. The search needs this, because "what about low-risk ones?" matches nothing by itself. Off-topic messages stop here.
+6. **Search.** One SQL query applies the filters and scores every chunk:
 
    ```
    score = 0.5 × meaning similarity + 0.5 × keyword match
    ```
 
    Rare words count for more in the keyword match, so "PCFC" matters more than "bank".
-6. **Answer.** The top five chunks go to the LLM as numbered sources, with instructions to use nothing else and cite every statement.
-7. **Check.** Citations that don't match a source are removed. RegBot refuses if the best search score is below 0.3 (without calling the LLM), if the LLM says the sources don't answer the question, or if the answer has no valid citation.
+7. **Answer.** The top five chunks go to the LLM as numbered sources, with instructions to use nothing else, answer only what was asked and cite every statement. Citations that don't match a source are removed.
+8. **Fall back.** RegBot answers from general knowledge if the best search score is below 0.3, the sources don't answer the question, or the answer has no valid citation. These answers are labelled, have no citations, and don't state changing figures such as the repo rate. If the LLM isn't confident, or filters are on, the reply is "I couldn't find this in the loaded regulations".
 
 The confidence label comes from the best search score among the cited sources. It shows how well the source matches the question, not the probability that the answer is correct.
 
@@ -142,13 +147,13 @@ docker compose exec backend python eval/run_eval.py
 docker compose exec backend pytest
 ```
 
-The 66 tests cover PDF parsing, chunking, ingestion, search filters, history, the daily limit and `/ask` with a mocked LLM. They use a separate `regbot_test` database and need no API key.
+The 76 tests cover PDF parsing, chunking, ingestion, search filters, question checks, follow-ups, history, the daily limit and `/ask` with a mocked LLM. They use a separate `regbot_test` database and need no API key.
 
 ## API
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /ask` | Answer a question, with optional filters |
+| `POST /ask` | Answer a question, with optional filters. Send the same `chat_id` for follow-ups |
 | `GET /documents` | List the loaded documents |
 | `GET /history` | List this browser's recent questions and answers |
 | `GET /health` | Check the API and database |
@@ -199,7 +204,8 @@ data/
 
 ## Limitations
 
-- **No follow-up questions.** Each question is answered on its own, without earlier ones as context.
+- **General answers can be wrong.** They come from the LLM's own knowledge, so check them on rbi.org.in.
+- **Several LLM calls per question.** Checking, answering and falling back take one to three calls, which matters on free API plans.
 - **No user accounts.** History belongs to one browser, through an anonymous cookie. Clearing cookies hides it.
 - **No scanned PDFs.** Documents must contain selectable text.
 - **Regulations change.** Answers are only as current as the PDFs you load. RegBot is a study project, not legal or compliance advice.

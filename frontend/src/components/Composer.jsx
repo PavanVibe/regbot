@@ -2,7 +2,14 @@ import { useState } from 'react'
 import Filters from './Filters.jsx'
 import Icon from './Icon.jsx'
 
-export default function Composer({ documents, filters, onFiltersChange, onSend, disabled }) {
+export default function Composer({
+  placeholder,
+  documents,
+  filters,
+  onFiltersChange,
+  onSend,
+  disabled,
+}) {
   const [question, setQuestion] = useState('')
   const canSend = question.trim().length >= 3 && !disabled
 
@@ -22,7 +29,7 @@ export default function Composer({ documents, filters, onFiltersChange, onSend, 
       <div className="composer-box">
         <textarea
           aria-label="Your question"
-          placeholder="Ask about a rule, limit or deadline"
+          placeholder={placeholder}
           rows={2}
           maxLength={1000}
           value={question}

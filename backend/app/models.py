@@ -81,8 +81,11 @@ class ChatMessage(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     visitor_id: Mapped[UUID] = mapped_column(index=True)
+    chat_id: Mapped[UUID] = mapped_column(index=True)
     question: Mapped[str] = mapped_column(Text)
+    searched_question: Mapped[str | None] = mapped_column(Text)
     answer: Mapped[str] = mapped_column(Text)
+    answer_type: Mapped[str] = mapped_column(String(20))
     citations: Mapped[list[dict]] = mapped_column(JSONB, server_default="[]")
     filters: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     confidence: Mapped[str] = mapped_column(String(10))

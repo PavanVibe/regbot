@@ -13,11 +13,11 @@ async function request(path, options) {
   return response.json()
 }
 
-export function askQuestion(question, filters) {
+export function askQuestion(question, filters, chatId) {
   return request('/ask', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question, filters }),
+    body: JSON.stringify({ question, filters, chat_id: chatId }),
   })
 }
 

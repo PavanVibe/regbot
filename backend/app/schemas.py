@@ -1,10 +1,12 @@
 from datetime import datetime
 from typing import Annotated, Literal, Self
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Regulator = Literal["RBI", "BIS"]
 Confidence = Literal["high", "medium", "low", "none"]
+AnswerType = Literal["documents", "general", "not_found", "greeting", "off_topic"]
 Year = Annotated[int, Field(ge=1900, le=2100)]
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=1000)]
 
@@ -24,6 +26,7 @@ class AskFilters(BaseModel):
 class AskRequest(BaseModel):
     question: Question
     filters: AskFilters | None = None
+    chat_id: UUID = Field(default_factory=uuid4)
 
 
 class Citation(BaseModel):
@@ -38,9 +41,12 @@ class Citation(BaseModel):
 
 
 class AskResponse(BaseModel):
+    chat_id: UUID
     answer: str
+    answer_type: AnswerType
     citations: list[Citation]
     confidence: Confidence
+    searched_question: str | None
 
 
 class DocumentResponse(BaseModel):
